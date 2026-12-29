@@ -1,0 +1,133 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, gd, intl, mbstring, pcntl, pdo_pgsql, pgsql, xml, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Generate ephemeral PostgreSQL credentials
+        run: |
+          MIGRATION_PASS="$(openssl rand -hex 24)"
+          RUNTIME_PASS="$(openssl rand -hex 24)"
+          echo "::add-mask::${MIGRATION_PASS}"
+          echo "::add-mask::${RUNTIME_PASS}"
+          echo "CI_DB_MIGRATION_PASSWORD=${MIGRATION_PASS}" >> "$GITHUB_ENV"
+          echo "CI_DB_RUNTIME_PASSWORD=${RUNTIME_PASS}" >> "$GITHUB_ENV"
+
+      - name: Start PostgreSQL 18 and provision restricted runtime role
+        run: |
+          docker run -d --name hyrly-ci-postgres \
+            -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_DB=hyrly \
+            -e POSTGRES_USER=hyrly \
+            -e POSTGRES_PASSWORD="${CI_DB_MIGRATION_PASSWORD}" \
+            -e DB_RUNTIME_USERNAME=hyrly_app \
+            -e DB_RUNTIME_PASSWORD="${CI_DB_RUNTIME_PASSWORD}" \
+            -v "${GITHUB_WORKSPACE}/docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro" \
+            -v "${GITHUB_WORKSPACE}/docker/postgres/02-provision-runtime-role.sh:/docker-entrypoint-initdb.d/02-provision-runtime-role.sh:ro" \
+            postgres:18-alpine
+
+          for i in $(seq 1 30); do
+            if docker exec hyrly-ci-postgres pg_isready -U hyrly -d hyrly >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec hyrly-ci-postgres pg_isready -U hyrly -d hyrly
+
+      - name: Install Composer and npm dependencies from lockfiles
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          npm ci --no-audit --no-fund
+
+      - name: Prepare application environment
+        run: |
+          cp .env.example .env
+          sed -i 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
+          sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=${CI_DB_RUNTIME_PASSWORD}/" .env
+          php artisan key:generate --force
+
+      - name: Run migrations and seed canonical roles (migration owner role)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_USERNAME: hyrly
+          DB_PASSWORD: ${{ env.CI_DB_MIGRATION_PASSWORD }}
+          DB_RUNTIME_USERNAME: hyrly_app
+        run: |
+          DB_DATABASE=hyrly php artisan migrate --force
+          DB_DATABASE=hyrly php artisan db:seed --class=RoleSeeder --force
+          DB_DATABASE=hyrly_testing php artisan migrate --force
+          DB_DATABASE=hyrly_testing php artisan db:seed --class=RoleSeeder --force
+
+      - name: Re-apply least-privilege runtime grants after migrations
+        run: |
+          docker exec \
+            -e POSTGRES_USER=hyrly \
+            -e POSTGRES_DB=hyrly \
+            -e DB_RUNTIME_USERNAME=hyrly_app \
+            -e DB_RUNTIME_PASSWORD="${CI_DB_RUNTIME_PASSWORD}" \
+            -e DB_TESTING_DATABASE=hyrly_testing \
+            hyrly-ci-postgres bash /docker-entrypoint-initdb.d/02-provision-runtime-role.sh
+
+      - name: Run Pint, PHPStan Level 7, TypeScript, and vp check
+        run: |
+          ./vendor/bin/pint --test
+          ./vendor/bin/phpstan analyse --no-progress
+          npm run types:check
+          npm run check
+
+      - name: Build frontend assets
+        run: npm run build
+
+      - name: Run fail-closed runtime database security gate
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: hyrly
+          DB_RUNTIME_USERNAME: hyrly_app
+          DB_RUNTIME_PASSWORD: ${{ env.CI_DB_RUNTIME_PASSWORD }}
+        run: php artisan hyrly:verify-db-security --database=hyrly
+
+      - name: Run full PHPUnit suite against PostgreSQL 18 (zero skips)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: hyrly_testing
+          DB_USERNAME: hyrly
+          DB_PASSWORD: ${{ env.CI_DB_MIGRATION_PASSWORD }}
+          DB_RUNTIME_USERNAME: hyrly_app
+          DB_RUNTIME_PASSWORD: ${{ env.CI_DB_RUNTIME_PASSWORD }}
+        run: php artisan test --fail-on-skipped
+
+      - name: Stop ephemeral PostgreSQL container
+        if: always()
+        run: docker rm -f hyrly-ci-postgres >/dev/null 2>&1 || true
