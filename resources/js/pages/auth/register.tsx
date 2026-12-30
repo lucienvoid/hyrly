@@ -36,7 +36,7 @@ export default function Register({ passwordRules }: Props) {
                                     autoComplete="name"
                                     name="name"
                                     placeholder="Alex Rivera"
-                                    className="h-10 border-border/80 bg-white/70 backdrop-blur-sm dark:border-white/12 dark:bg-slate-950/45"
+                                    className="hyrly-glass-recessed h-9.5 text-sm"
                                 />
                                 <InputError message={errors.name} />
                             </div>
@@ -52,7 +52,7 @@ export default function Register({ passwordRules }: Props) {
                                     spellCheck={false}
                                     name="username"
                                     placeholder="alex.rivera"
-                                    className="h-10 border-border/80 bg-white/70 backdrop-blur-sm dark:border-white/12 dark:bg-slate-950/45"
+                                    className="hyrly-glass-recessed h-9.5 text-sm"
                                 />
                                 <p className="text-xs text-muted-foreground">
                                     3–50 characters: lowercase letters, numbers,
@@ -70,7 +70,7 @@ export default function Register({ passwordRules }: Props) {
                                     autoComplete="email"
                                     name="email"
                                     placeholder="alex@company.com"
-                                    className="h-10 border-border/80 bg-white/70 backdrop-blur-sm dark:border-white/12 dark:bg-slate-950/45"
+                                    className="hyrly-glass-recessed h-9.5 text-sm"
                                 />
                                 <InputError message={errors.email} />
                             </div>
@@ -84,7 +84,7 @@ export default function Register({ passwordRules }: Props) {
                                     name="password"
                                     placeholder="Create a strong password"
                                     passwordrules={passwordRules}
-                                    className="h-10 border-border/80 bg-white/70 backdrop-blur-sm dark:border-white/12 dark:bg-slate-950/45"
+                                    className="hyrly-glass-recessed h-9.5 text-sm"
                                 />
                                 <InputError message={errors.password} />
                             </div>
@@ -100,7 +100,7 @@ export default function Register({ passwordRules }: Props) {
                                     name="password_confirmation"
                                     placeholder="Repeat your password"
                                     passwordrules={passwordRules}
-                                    className="h-10 border-border/80 bg-white/70 backdrop-blur-sm dark:border-white/12 dark:bg-slate-950/45"
+                                    className="hyrly-glass-recessed h-9.5 text-sm"
                                 />
                                 <InputError
                                     message={errors.password_confirmation}
@@ -109,7 +109,7 @@ export default function Register({ passwordRules }: Props) {
 
                             <Button
                                 type="submit"
-                                className="mt-1 h-10 w-full bg-gradient-to-r from-indigo-600 to-violet-600 font-medium text-white shadow-md shadow-indigo-500/20 hover:from-indigo-500 hover:to-violet-500"
+                                className="mt-1 h-9.5 w-full bg-primary font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-92"
                                 data-test="register-user-button"
                             >
                                 {processing && <Spinner />}

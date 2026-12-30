@@ -79,7 +79,7 @@ export default function Login({
                                     spellCheck={false}
                                     placeholder="name@company.com or username"
                                     aria-invalid={Boolean(errors.identifier)}
-                                    className="h-10 border-border/80 bg-white/70 backdrop-blur-sm dark:border-white/12 dark:bg-slate-950/45"
+                                    className="hyrly-glass-recessed h-9.5 text-sm"
                                 />
                             </div>
 
@@ -102,7 +102,7 @@ export default function Login({
                                     autoComplete="current-password"
                                     placeholder="Enter your password"
                                     aria-invalid={Boolean(errors.password)}
-                                    className="h-10 border-border/80 bg-white/70 backdrop-blur-sm dark:border-white/12 dark:bg-slate-950/45"
+                                    className="hyrly-glass-recessed h-9.5 text-sm"
                                 />
                                 <InputError message={errors.password} />
                             </div>
@@ -119,7 +119,7 @@ export default function Login({
 
                             <Button
                                 type="submit"
-                                className="mt-1 h-10 w-full bg-gradient-to-r from-indigo-600 to-violet-600 font-medium text-white shadow-md shadow-indigo-500/20 transition-all hover:from-indigo-500 hover:to-violet-500 motion-reduce:transition-none"
+                                className="mt-1 h-9.5 w-full bg-primary font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-92 motion-reduce:transition-none"
                                 disabled={processing}
                                 data-test="login-button"
                             >
@@ -137,7 +137,7 @@ export default function Login({
                                     </span>
                                     <div className="w-full border-t border-border/70" />
                                 </div>
-                                <PasskeyVerify />
+                                <PasskeyVerify showSeparator={false} />
                             </div>
                         )}
 

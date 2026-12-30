@@ -1,22 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import {
-    Activity,
-    Building2,
-    KeyRound,
-    ShieldAlert,
-    ShieldCheck,
-    Users,
-} from 'lucide-react';
+import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -80,22 +66,24 @@ export default function PlatformOverview({
         <>
             <Head title="Platform Console" />
 
-            <div className="flex flex-col gap-6 p-4 md:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-col gap-5 p-4 sm:p-5 md:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
+                    <div className="flex items-center gap-2.5">
+                        <span className="hyrly-glass-recessed flex size-8 items-center justify-center rounded-lg text-foreground">
                             <ShieldCheck
-                                className="size-5 text-primary"
+                                className="size-4"
                                 aria-hidden="true"
                             />
-                            <h1 className="text-2xl font-semibold tracking-tight">
+                        </span>
+                        <div>
+                            <h1 className="text-[20px] font-semibold tracking-tight">
                                 Platform Console
                             </h1>
+                            <p className="text-[12.5px] text-muted-foreground">
+                                WebspyreTech governance layer · Isolated from
+                                customer organization memberships.
+                            </p>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            WebspyreTech platform-level governance. Separate
-                            from customer organization memberships.
-                        </p>
                     </div>
                     <Badge
                         variant={
@@ -103,212 +91,215 @@ export default function PlatformOverview({
                                 ? 'secondary'
                                 : 'destructive'
                         }
+                        className="hyrly-glass-recessed font-normal"
                     >
                         {health.database_connected
-                            ? 'PostgreSQL Healthy'
-                            : 'Database Unavailable'}
+                            ? 'PostgreSQL healthy'
+                            : 'Database unavailable'}
                     </Badge>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <Building2 className="size-4" />
-                                Organizations
-                            </CardDescription>
-                            <CardTitle className="text-2xl">
-                                {stats.organizations_count}
-                            </CardTitle>
-                        </CardHeader>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <Users className="size-4" />
-                                Accounts
-                            </CardDescription>
-                            <CardTitle className="text-2xl">
-                                {stats.users_count}
-                            </CardTitle>
-                        </CardHeader>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <KeyRound className="size-4" />
-                                Platform Admins
-                            </CardDescription>
-                            <CardTitle className="text-2xl">
-                                {stats.platform_admins_count}
-                            </CardTitle>
-                        </CardHeader>
-                    </Card>
-                    <Card>
-                        <CardHeader className="pb-2">
-                            <CardDescription className="flex items-center gap-1.5">
-                                <Activity className="size-4" />
-                                Active Support Sessions
-                            </CardDescription>
-                            <CardTitle className="text-2xl">
-                                {stats.active_support_sessions_count}
-                            </CardTitle>
-                        </CardHeader>
-                    </Card>
+                {/* Single hairline-divided telemetry strip (avoids repetitive KPI card grids) */}
+                <div className="hyrly-glass-content grid grid-cols-2 rounded-xl xl:grid-cols-4">
+                    <div className="border-r border-b border-border/60 px-4 py-3.5 sm:px-5 xl:border-b-0">
+                        <p className="text-[11.5px] text-muted-foreground">
+                            Organizations
+                        </p>
+                        <p className="mt-1 text-lg font-semibold tabular-nums">
+                            {stats.organizations_count}
+                        </p>
+                    </div>
+                    <div className="border-b border-border/60 px-4 py-3.5 sm:px-5 xl:border-r xl:border-b-0">
+                        <p className="text-[11.5px] text-muted-foreground">
+                            Accounts
+                        </p>
+                        <p className="mt-1 text-lg font-semibold tabular-nums">
+                            {stats.users_count}
+                        </p>
+                    </div>
+                    <div className="border-r border-border/60 px-4 py-3.5 sm:px-5">
+                        <p className="text-[11.5px] text-muted-foreground">
+                            Platform admins
+                        </p>
+                        <p className="mt-1 text-lg font-semibold tabular-nums">
+                            {stats.platform_admins_count}
+                        </p>
+                    </div>
+                    <div className="px-4 py-3.5 sm:px-5">
+                        <p className="text-[11.5px] text-muted-foreground">
+                            Active support sessions
+                        </p>
+                        <p className="mt-1 text-lg font-semibold tabular-nums">
+                            {stats.active_support_sessions_count}
+                        </p>
+                    </div>
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-2">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">
-                                Initiate Audited Support Access
-                            </CardTitle>
-                            <CardDescription>
-                                Cross-tenant access requires explicit selection,
-                                a mandatory reason, and time expiry. Every
-                                action is audit-logged.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            {canInitiateSupportAccess &&
-                            organizations.length > 0 ? (
-                                <Form
-                                    {...storeSupportAccess.form()}
-                                    className="space-y-4"
-                                >
-                                    {({ processing, errors }) => (
-                                        <>
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="organization_id">
-                                                    Target organization
-                                                </Label>
-                                                <select
-                                                    id="organization_id"
-                                                    name="organization_id"
-                                                    required
-                                                    className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                                                >
-                                                    {organizations.map(
-                                                        (org) => (
-                                                            <option
-                                                                key={org.id}
-                                                                value={org.id}
-                                                            >
-                                                                {org.name} (
-                                                                {org.slug})
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
-                                                <InputError
-                                                    message={
-                                                        errors.organization_id
-                                                    }
-                                                />
-                                            </div>
+                <div className="grid min-w-0 gap-5 lg:grid-cols-12">
+                    <section className="hyrly-glass-content min-w-0 rounded-xl p-4 sm:p-5 lg:col-span-5">
+                        <header className="mb-4 border-b border-border/50 pb-3">
+                            <h2 className="text-[13.5px] font-semibold">
+                                Initiate Support Access
+                            </h2>
+                            <p className="mt-0.5 text-[12px] text-muted-foreground">
+                                Requires target organization, explicit reason,
+                                and bounded expiry. Defaults to read-only.
+                            </p>
+                        </header>
 
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="reason">
-                                                    Reason for access
-                                                </Label>
-                                                <Input
-                                                    id="reason"
-                                                    name="reason"
-                                                    required
-                                                    minLength={10}
-                                                    placeholder="Ticket reference and reason for accessing this tenant"
-                                                />
-                                                <InputError
-                                                    message={errors.reason}
-                                                />
-                                            </div>
-
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="duration_minutes">
-                                                    Duration (minutes,{' '}
-                                                    {
-                                                        supportAccessBounds.min_minutes
-                                                    }
-                                                    –
-                                                    {
-                                                        supportAccessBounds.max_minutes
-                                                    }
-                                                    )
-                                                </Label>
-                                                <Input
-                                                    id="duration_minutes"
-                                                    name="duration_minutes"
-                                                    type="number"
-                                                    required
-                                                    min={
-                                                        supportAccessBounds.min_minutes
-                                                    }
-                                                    max={
-                                                        supportAccessBounds.max_minutes
-                                                    }
-                                                    defaultValue={
-                                                        supportAccessBounds.default_minutes
-                                                    }
-                                                />
-                                                <InputError
-                                                    message={
-                                                        errors.duration_minutes
-                                                    }
-                                                />
-                                            </div>
-
-                                            <Button
-                                                type="submit"
-                                                disabled={processing}
+                        {canInitiateSupportAccess &&
+                        organizations.length > 0 ? (
+                            <Form
+                                {...storeSupportAccess.form()}
+                                className="space-y-3.5"
+                            >
+                                {({ processing, errors }) => (
+                                    <>
+                                        <div className="grid min-w-0 gap-1.5">
+                                            <Label
+                                                htmlFor="organization_id"
+                                                className="text-xs"
                                             >
-                                                Start Support Session
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
-                            ) : (
-                                <p className="text-sm text-muted-foreground">
-                                    {canInitiateSupportAccess
-                                        ? 'No customer organizations exist yet.'
-                                        : 'Only Platform Super Admins may initiate support access.'}
-                                </p>
-                            )}
-                        </CardContent>
-                    </Card>
+                                                Target organization
+                                            </Label>
+                                            <select
+                                                id="organization_id"
+                                                name="organization_id"
+                                                required
+                                                className="hyrly-glass-recessed h-9 w-full min-w-0 truncate rounded-md px-3 text-sm text-foreground"
+                                            >
+                                                {organizations.map((org) => (
+                                                    <option
+                                                        key={org.id}
+                                                        value={org.id}
+                                                    >
+                                                        {org.name} ({org.slug})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <InputError
+                                                message={errors.organization_id}
+                                            />
+                                        </div>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">
+                                        <div className="grid gap-1.5">
+                                            <Label
+                                                htmlFor="reason"
+                                                className="text-xs"
+                                            >
+                                                Reason for access
+                                            </Label>
+                                            <Input
+                                                id="reason"
+                                                name="reason"
+                                                required
+                                                minLength={10}
+                                                placeholder="Ticket reference and reason"
+                                                className="hyrly-glass-recessed h-9 text-sm"
+                                            />
+                                            <InputError
+                                                message={errors.reason}
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label
+                                                htmlFor="duration_minutes"
+                                                className="text-xs"
+                                            >
+                                                Duration (minutes,{' '}
+                                                {
+                                                    supportAccessBounds.min_minutes
+                                                }
+                                                –
+                                                {
+                                                    supportAccessBounds.max_minutes
+                                                }
+                                                )
+                                            </Label>
+                                            <Input
+                                                id="duration_minutes"
+                                                name="duration_minutes"
+                                                type="number"
+                                                required
+                                                min={
+                                                    supportAccessBounds.min_minutes
+                                                }
+                                                max={
+                                                    supportAccessBounds.max_minutes
+                                                }
+                                                defaultValue={
+                                                    supportAccessBounds.default_minutes
+                                                }
+                                                className="hyrly-glass-recessed h-9 text-sm tabular-nums"
+                                            />
+                                            <InputError
+                                                message={
+                                                    errors.duration_minutes
+                                                }
+                                            />
+                                        </div>
+
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            disabled={processing}
+                                            className="mt-1"
+                                        >
+                                            Start session
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        ) : (
+                            <p className="text-[13px] text-muted-foreground">
+                                {canInitiateSupportAccess
+                                    ? 'No customer organizations exist yet.'
+                                    : 'Only Platform Super Admins may initiate support access.'}
+                            </p>
+                        )}
+                    </section>
+
+                    <section className="hyrly-glass-content min-w-0 rounded-xl p-4 sm:p-5 lg:col-span-7">
+                        <header className="mb-4 border-b border-border/50 pb-3">
+                            <h2 className="text-[13.5px] font-semibold">
                                 Active Support Sessions
-                            </CardTitle>
-                            <CardDescription>
-                                Time-limited sessions currently authorized for
-                                cross-tenant inspection.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            {activeSupportSessions.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    No active support access sessions.
-                                </p>
-                            ) : (
-                                activeSupportSessions.map((session) => (
+                            </h2>
+                            <p className="mt-0.5 text-[12px] text-muted-foreground">
+                                Currently authorized cross-tenant inspection
+                                windows.
+                            </p>
+                        </header>
+
+                        {activeSupportSessions.length === 0 ? (
+                            <p className="text-[13px] text-muted-foreground">
+                                No active support access sessions.
+                            </p>
+                        ) : (
+                            <div className="divide-y divide-border/50">
+                                {activeSupportSessions.map((session) => (
                                     <div
                                         key={session.uuid}
-                                        className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3 text-sm"
+                                        className="flex min-w-0 flex-wrap items-start justify-between gap-3 py-3 text-sm"
                                     >
-                                        <div className="space-y-1">
+                                        <div className="min-w-0 space-y-0.5">
                                             <div className="flex items-center gap-2 font-medium">
-                                                <ShieldAlert className="size-4 text-amber-500" />
+                                                <ShieldAlert className="size-3.5 text-amber-600 dark:text-amber-400" />
                                                 <span>
                                                     {session.organization?.name}
                                                 </span>
+                                                <Badge
+                                                    variant="outline"
+                                                    className="text-[10.5px] font-normal"
+                                                >
+                                                    {session.mode}
+                                                </Badge>
                                             </div>
                                             <p className="text-xs text-muted-foreground">
-                                                Reason: {session.reason}
+                                                {session.reason}
                                             </p>
-                                            <p className="text-xs text-muted-foreground">
-                                                Expires:{' '}
+                                            <p className="text-[11px] text-muted-foreground tabular-nums">
+                                                Expires{' '}
                                                 {new Date(
                                                     session.expires_at,
                                                 ).toLocaleString()}
@@ -350,60 +341,59 @@ export default function PlatformOverview({
                                             )}
                                         </div>
                                     </div>
-                                ))
-                            )}
-                        </CardContent>
-                    </Card>
+                                ))}
+                            </div>
+                        )}
+                    </section>
                 </div>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-base">
-                            Recent Audit Events
-                        </CardTitle>
-                        <CardDescription>
-                            Queue driver: {health.queue_driver} · Environment:{' '}
+                <section className="hyrly-glass-recessed rounded-xl p-5">
+                    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-border/50 pb-2.5">
+                        <h2 className="text-[13px] font-semibold">
+                            Recent Audit Ledger
+                        </h2>
+                        <span className="text-[11.5px] text-muted-foreground">
+                            Queue: {health.queue_driver} · Env:{' '}
                             {health.environment}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {recentAuditLogs.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">
-                                No audit events recorded yet.
-                            </p>
-                        ) : (
-                            <ul className="divide-y text-sm">
-                                {recentAuditLogs.map((log) => (
-                                    <li
-                                        key={log.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                                    >
-                                        <div>
-                                            <span className="font-mono text-xs font-medium">
-                                                {log.action}
-                                            </span>
-                                            {log.actor_username && (
-                                                <span className="ml-2 text-muted-foreground">
-                                                    by {log.actor_username}
-                                                </span>
-                                            )}
-                                            {log.organization_name && (
-                                                <span className="ml-2 text-muted-foreground">
-                                                    · {log.organization_name}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <span className="text-xs text-muted-foreground">
-                                            {new Date(
-                                                log.created_at,
-                                            ).toLocaleString()}
+                        </span>
+                    </div>
+
+                    {recentAuditLogs.length === 0 ? (
+                        <p className="text-[13px] text-muted-foreground">
+                            No audit events recorded yet.
+                        </p>
+                    ) : (
+                        <ul className="divide-y divide-border/45 text-[12.5px]">
+                            {recentAuditLogs.map((log) => (
+                                <li
+                                    key={log.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                                >
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-mono text-[11.5px] font-medium text-foreground">
+                                            {log.action}
                                         </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </CardContent>
-                </Card>
+                                        {log.actor_username && (
+                                            <span className="text-muted-foreground">
+                                                by {log.actor_username}
+                                            </span>
+                                        )}
+                                        {log.organization_name && (
+                                            <span className="text-muted-foreground">
+                                                · {log.organization_name}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                                        {new Date(
+                                            log.created_at,
+                                        ).toLocaleString()}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
             </div>
         </>
     );
