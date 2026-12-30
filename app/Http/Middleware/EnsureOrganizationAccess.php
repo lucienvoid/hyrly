@@ -5,26 +5,47 @@ namespace App\Http\Middleware;
 use App\Enums\OrganizationStatus;
 use App\Models\AuditLog;
 use App\Models\Organization;
+use App\Services\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureOrganizationAccess
 {
+    public function __construct(
+        private readonly TenantContext $tenantContext,
+    ) {}
+
     /**
      * Enforce tenant-scoped access via active membership (for active organizations)
-     * or an explicit, unexpired, unrevoked support access session for the exact target organization.
+     * or an explicit, unexpired, unrevoked, 2FA-verified support access session.
+     *
+     * Runs before SubstituteBindings via middleware priority so TenantContext is
+     * established before any nested tenant-owned route-model binding executes.
      *
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        $organization = $request->route('organization');
+        $routeOrganization = $request->route('organization');
 
-        if (! $user || ! $user->is_active || ! $organization instanceof Organization) {
+        if (! $user || ! $user->is_active) {
             abort(403, 'Organization access denied.');
         }
+
+        // Control-plane lookup runs before SubstituteBindings when route parameter is still a slug string.
+        $organization = $routeOrganization instanceof Organization
+            ? $routeOrganization
+            : (is_string($routeOrganization)
+                ? Organization::query()->where('slug', $routeOrganization)->first()
+                : null);
+
+        if ($organization === null) {
+            abort(404);
+        }
+
+        $request->route()?->setParameter('organization', $organization);
 
         if ($user->belongsToOrganization($organization)) {
             if ($organization->status !== OrganizationStatus::Active) {
@@ -34,7 +55,10 @@ class EnsureOrganizationAccess
             $request->attributes->set('current_organization', $organization);
             $request->attributes->set('support_access_session', null);
 
-            return $next($request);
+            return $this->tenantContext->runAs(
+                $organization,
+                fn (): Response => $next($request),
+            );
         }
 
         $supportSession = $user->activeSupportAccessFor($organization);
@@ -75,7 +99,11 @@ class EnsureOrganizationAccess
                 request: $request,
             );
 
-            return $next($request);
+            return $this->tenantContext->runAs(
+                $organization,
+                fn (): Response => $next($request),
+                $supportSession,
+            );
         }
 
         abort(403, 'You do not have access to this organization.');

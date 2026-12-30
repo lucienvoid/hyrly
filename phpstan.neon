@@ -11,3 +11,9 @@ parameters:
         - routes/
 
     level: 7
+
+    ignoreErrors:
+        # Foundation trait intentionally shipped ahead of M2.5/M3 Category 3 business models.
+        # Remove entry as soon as a production model consumes BelongsToOrganization.
+        - identifier: trait.unused
+          path: app/Models/Concerns/BelongsToOrganization.php

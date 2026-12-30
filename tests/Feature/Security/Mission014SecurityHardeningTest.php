@@ -9,6 +9,7 @@ use App\Models\OrganizationMembership;
 use App\Models\Role;
 use App\Models\SupportAccessSession;
 use App\Models\User;
+use App\Services\Security\SupportAccessIssuer;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +20,7 @@ use Illuminate\Support\Str;
 use Laravel\Passkeys\Events\PasskeyVerified;
 use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Laravel\Passkeys\Passkey;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class Mission014SecurityHardeningTest extends TestCase
@@ -335,17 +337,23 @@ class Mission014SecurityHardeningTest extends TestCase
         Route::middleware(['web', 'auth', 'two-factor.enforced', 'org.access'])
             ->any('/_test/org-mutation/{organization}', fn (Organization $organization) => response()->json(['ok' => true, 'org' => $organization->slug]));
 
-        $superAdmin = User::factory()->platformSuperAdmin()->withTwoFactor()->create();
+        $google2fa = new Google2FA;
+        $secret = $google2fa->generateSecretKey();
+        $superAdmin = User::factory()->platformSuperAdmin()->create([
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
         $org = Organization::factory()->create();
 
-        $session = SupportAccessSession::query()->create([
-            'actor_user_id' => $superAdmin->id,
-            'organization_id' => $org->id,
-            'reason' => 'Testing all HTTP mutation verbs.',
-            'mode' => SupportAccessSession::MODE_READ_ONLY,
-            'started_at' => now(),
-            'expires_at' => now()->addHour(),
-        ]);
+        $session = app(SupportAccessIssuer::class)->issueWithTotp(
+            actor: $superAdmin,
+            organization: $org,
+            reason: 'Testing all HTTP mutation verbs.',
+            durationMinutes: 60,
+            mode: SupportAccessSession::MODE_READ_ONLY,
+            totpCode: $google2fa->getCurrentOtp($secret),
+        );
 
         // Safe methods succeed
         foreach (['GET', 'HEAD', 'OPTIONS'] as $safeMethod) {

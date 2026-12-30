@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrganizationMembershipStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +13,7 @@ use Illuminate\Support\Carbon;
  * @property int $organization_id
  * @property int $user_id
  * @property int $role_id
- * @property string $status
+ * @property OrganizationMembershipStatus $status
  * @property Carbon|null $joined_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -32,6 +33,7 @@ class OrganizationMembership extends Model
     protected function casts(): array
     {
         return [
+            'status' => OrganizationMembershipStatus::class,
             'joined_at' => 'datetime',
         ];
     }

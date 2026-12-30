@@ -240,6 +240,30 @@ export default function PlatformOverview({
                                             />
                                         </div>
 
+                                        <div className="grid gap-1.5">
+                                            <Label
+                                                htmlFor="totp_code"
+                                                className="text-xs"
+                                            >
+                                                Authenticator code (6 digits)
+                                            </Label>
+                                            <Input
+                                                id="totp_code"
+                                                name="totp_code"
+                                                type="text"
+                                                inputMode="numeric"
+                                                autoComplete="one-time-code"
+                                                pattern="\d{6}"
+                                                maxLength={6}
+                                                required
+                                                placeholder="000000"
+                                                className="hyrly-glass-recessed h-9 font-mono text-sm tracking-[0.2em] tabular-nums"
+                                            />
+                                            <InputError
+                                                message={errors.totp_code}
+                                            />
+                                        </div>
+
                                         <Button
                                             type="submit"
                                             size="sm"

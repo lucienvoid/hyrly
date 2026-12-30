@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
  * @property int $organization_id
  * @property string $reason
  * @property string $mode
+ * @property Carbon|null $two_factor_verified_at
+ * @property string|null $verification_method
  * @property Carbon $started_at
  * @property Carbon $expires_at
  * @property Carbon|null $ended_at
@@ -43,6 +45,15 @@ class SupportAccessSession extends Model
 
     public const MODE_READ_WRITE = 'read_write';
 
+    public const VERIFICATION_METHOD_TOTP = 'totp';
+
+    /**
+     * @var array<int, string>
+     */
+    public const ACCEPTED_VERIFICATION_METHODS = [
+        self::VERIFICATION_METHOD_TOTP,
+    ];
+
     protected static function booted(): void
     {
         static::creating(function (SupportAccessSession $session): void {
@@ -58,6 +69,7 @@ class SupportAccessSession extends Model
     protected function casts(): array
     {
         return [
+            'two_factor_verified_at' => 'datetime',
             'started_at' => 'datetime',
             'expires_at' => 'datetime',
             'ended_at' => 'datetime',

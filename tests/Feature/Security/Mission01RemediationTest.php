@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\SupportAccessSession;
 use App\Models\User;
 use App\Services\Security\SessionRevocationService;
+use App\Services\Security\SupportAccessIssuer;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\QueryException;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class Mission01RemediationTest extends TestCase
@@ -412,17 +414,23 @@ class Mission01RemediationTest extends TestCase
         Route::middleware(['web', 'auth', 'org.access'])
             ->post('/_test/organizations/{organization}/mutate', fn (Organization $organization) => response()->json(['ok' => true, 'org' => $organization->slug]));
 
-        $superAdmin = User::factory()->platformSuperAdmin()->withTwoFactor()->create();
+        $google2fa = new Google2FA;
+        $secret = $google2fa->generateSecretKey();
+        $superAdmin = User::factory()->platformSuperAdmin()->create([
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
         $org = Organization::factory()->create();
 
-        $session = SupportAccessSession::query()->create([
-            'actor_user_id' => $superAdmin->id,
-            'organization_id' => $org->id,
-            'reason' => 'Read-only ticket investigation session.',
-            'mode' => SupportAccessSession::MODE_READ_ONLY,
-            'started_at' => now(),
-            'expires_at' => now()->addHour(),
-        ]);
+        $session = app(SupportAccessIssuer::class)->issueWithTotp(
+            actor: $superAdmin,
+            organization: $org,
+            reason: 'Read-only ticket investigation session.',
+            durationMinutes: 60,
+            mode: SupportAccessSession::MODE_READ_ONLY,
+            totpCode: $google2fa->getCurrentOtp($secret),
+        );
 
         $this->actingAs($superAdmin)
             ->post("/_test/organizations/{$org->slug}/mutate")

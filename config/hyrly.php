@@ -33,6 +33,9 @@ return [
         'default_minutes' => (int) env('HYRLY_SUPPORT_ACCESS_DEFAULT_MINUTES', 60),
         'min_minutes' => 15,
         'max_minutes' => (int) env('HYRLY_SUPPORT_ACCESS_MAX_MINUTES', 240),
+        'verification_max_age_seconds' => (int) env('HYRLY_SUPPORT_ACCESS_VERIFICATION_MAX_AGE_SECONDS', 300),
+        'totp_max_attempts' => 5,
+        'totp_decay_seconds' => 60,
     ],
 
     /*

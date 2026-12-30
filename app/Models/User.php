@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\OrganizationMembershipStatus;
 use App\Enums\OrganizationRole;
+use App\Enums\OrganizationStatus;
 use App\Enums\PlatformRole;
 use App\Services\Security\SessionRevocationService;
+use App\Services\TenantContext;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -116,6 +119,28 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Organizations where the user holds at least one active, organization-scoped
+     * membership and the organization itself is active (non-soft-deleted).
+     *
+     * Independent of the currently resolved TenantContext.
+     *
+     * @return BelongsToMany<Organization, $this>
+     */
+    public function activeOrganizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'organization_memberships')
+            ->wherePivot('status', OrganizationMembershipStatus::Active->value)
+            ->where('organizations.status', OrganizationStatus::Active->value)
+            ->whereIn('organization_memberships.role_id', function ($query): void {
+                $query->select('id')
+                    ->from('roles')
+                    ->where('scope', Role::SCOPE_ORGANIZATION);
+            })
+            ->select('organizations.*')
+            ->distinct();
+    }
+
+    /**
      * @return HasMany<SupportAccessSession, $this>
      */
     public function supportAccessSessions(): HasMany
@@ -189,22 +214,32 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Retrieve an active, unexpired, unrevoked support access session for an organization.
-     * Requires confirmed two-factor authentication as a single source of truth.
+     * Retrieve an active, unexpired, unrevoked, operation-verified support access
+     * session for an organization. Restricted strictly to active Platform Super Admins
+     * with confirmed 2FA enrollment AND persisted operation-specific verification evidence.
      */
     public function activeSupportAccessFor(Organization $organization): ?SupportAccessSession
     {
-        if (! $this->hasPlatformAccess() || ! $this->hasEnabledTwoFactorAuthentication()) {
+        if (! $this->isPlatformSuperAdmin() || ! $this->hasEnabledTwoFactorAuthentication()) {
             return null;
         }
 
-        /** @var SupportAccessSession|null $session */
-        $session = $this->supportAccessSessions()
+        $sessions = $this->supportAccessSessions()
             ->active()
             ->where('organization_id', $organization->id)
+            ->whereNotNull('two_factor_verified_at')
+            ->whereIn('verification_method', SupportAccessSession::ACCEPTED_VERIFICATION_METHODS)
             ->latest('started_at')
-            ->first();
+            ->get();
 
-        return $session;
+        foreach ($sessions as $session) {
+            try {
+                return app(TenantContext::class)->verifySupportAccessSession($organization, $session);
+            } catch (\LogicException) {
+                continue;
+            }
+        }
+
+        return null;
     }
 }

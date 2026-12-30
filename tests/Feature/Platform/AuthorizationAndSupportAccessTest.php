@@ -11,6 +11,7 @@ use App\Models\SupportAccessSession;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class AuthorizationAndSupportAccessTest extends TestCase
@@ -132,7 +133,13 @@ class AuthorizationAndSupportAccessTest extends TestCase
 
     public function test_support_access_requires_reason_is_audited_time_limited_and_revocable(): void
     {
-        $superAdmin = User::factory()->platformSuperAdmin()->withTwoFactor()->create();
+        $google2fa = new Google2FA;
+        $secret = $google2fa->generateSecretKey();
+        $superAdmin = User::factory()->platformSuperAdmin()->create([
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+            'two_factor_confirmed_at' => now(),
+        ]);
         $orgA = Organization::factory()->create();
         $orgB = Organization::factory()->create();
 
@@ -142,19 +149,23 @@ class AuthorizationAndSupportAccessTest extends TestCase
                 'organization_id' => $orgA->id,
                 'reason' => 'short',
                 'duration_minutes' => 60,
+                'totp_code' => $google2fa->getCurrentOtp($secret),
             ])
             ->assertSessionHasErrors('reason');
 
-        // Valid explicit initiation
+        // Valid explicit initiation with real fresh TOTP
         $this->actingAs($superAdmin)
             ->post(route('platform.support-access.store'), [
                 'organization_id' => $orgA->id,
                 'reason' => 'Ticket #HYR-1042: Investigating login issue with customer owner.',
                 'duration_minutes' => 60,
+                'totp_code' => $google2fa->getCurrentOtp($secret),
             ])
             ->assertRedirect(route('organizations.show', $orgA));
 
         $session = SupportAccessSession::query()->firstOrFail();
+        $this->assertNotNull($session->two_factor_verified_at);
+        $this->assertSame(SupportAccessSession::VERIFICATION_METHOD_TOTP, $session->verification_method);
         $this->assertDatabaseHas(AuditLog::class, [
             'action' => 'support_access.initiated',
             'actor_user_id' => $superAdmin->id,

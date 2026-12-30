@@ -13,6 +13,7 @@ Route::middleware(['auth', 'verified', 'two-factor.enforced'])->group(function (
     Route::middleware(['org.access'])
         ->prefix('organizations/{organization}')
         ->name('organizations.')
+        ->scopeBindings()
         ->group(function () {
             Route::get('/', [OrganizationController::class, 'show'])->name('show');
         });
@@ -23,7 +24,9 @@ Route::middleware(['auth', 'verified', 'platform.access', 'two-factor.enforced']
     ->name('platform.')
     ->group(function () {
         Route::get('/', PlatformOverviewController::class)->name('overview');
-        Route::post('support-access', [SupportAccessController::class, 'store'])->name('support-access.store');
+        Route::post('support-access', [SupportAccessController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('support-access.store');
         Route::delete('support-access/{supportAccessSession}', [SupportAccessController::class, 'destroy'])->name('support-access.destroy');
     });
 

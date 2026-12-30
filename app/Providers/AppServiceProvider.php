@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Organization;
 use App\Models\User;
 use App\Policies\OrganizationPolicy;
+use App\Services\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -16,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(TenantContext::class);
     }
 
     /**

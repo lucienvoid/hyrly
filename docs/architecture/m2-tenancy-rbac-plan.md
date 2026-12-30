@@ -1,6 +1,6 @@
 # HYRLY — M2 Architecture Plan: Multi-Tenancy, Organization Switching & Scoped RBAC
 
-- **Status:** **FROZEN / APPROVED FOR M2.1** (Architecture Finalized — Implementation Not Started)
+- **Status:** **M2.1 IMPLEMENTED (Uncommitted — Pending Review)** | M2.2–M2.6 Not Started
 - **Baseline Commit:** `556a4d6` (`feat: complete HYRLY design system and application shell`)
 - **Stack Preserved:** Laravel 13, PHP 8.4, PostgreSQL 18 (restricted `hyrly_app` runtime role + separate `migrate` role), Inertia 3, React 19, TypeScript, Tailwind CSS 4
 
@@ -200,20 +200,17 @@ Store actor/target snapshots in `metadata` JSONB so historical evidence survives
 
 ## 9. Final M2 Implementation Sequence
 
-1. **M2.1 — Scoped `TenantContext`, Fail-Closed `OrganizationScope` & `User::activeOrganizations()`**
-    - Implement `app()->scoped(TenantContext::class)` with `try/finally` `runAs()`, no generic bypass helper, and `TenantAwareJob` contract.
-    - Implement `OrganizationMembershipStatus` enum, fail-closed `BelongsToOrganization` / `OrganizationScope` (strictly for Category 3 tenant-owned business models only), and `User::activeOrganizations()` (auditing existing `User::organizations()` callers).
-    - Bind `TenantContext` inside `EnsureOrganizationAccess` and verify middleware/binding ordering.
-    - **M2.1 Acceptance Criteria (must pass on PostgreSQL 18 before M2.2):**
-        - `TenantContext` is proven `scoped` (not `singleton`) and resets cleanly between requests/cycles.
-        - `runAs()` restores prior context (or `null`) even when the callback throws an exception.
-        - Querying a Category 3 `BelongsToOrganization` model with `TenantContext === null` throws `\LogicException` (zero silent cross-tenant leakage).
-        - Attempting to create/save a Category 3 model with an `organization_id` mismatching active `TenantContext` throws `\LogicException`.
-        - No public generic `withoutTenantScope()` helper exists on `TenantContext` or `BelongsToOrganization`.
-        - `User::activeOrganizations()` returns only `active` memberships with `scope = 'organization'` roles on `active`, non-deleted organizations (excluding `invited`/`suspended`/inactive orgs).
-        - `TenantAwareJob` tests prove Org A → Org B sequential execution (including thrown exception in Org A) never leaks context.
-        - Global identity and control-plane models remain discoverable without `OrganizationScope`.
-        - Full PostgreSQL PHPUnit tests pass with zero skipped tests; Pint, PHPStan Level 7 pass.
+1. **M2.1 — Scoped `TenantContext`, Fail-Closed `OrganizationScope` & `User::activeOrganizations()`** (**IMPLEMENTED — uncommitted, awaiting review**)
+    - **Actual implementation decisions:**
+        - `app/Services/TenantContext.php` registered via `$this->app->scoped(TenantContext::class)` in `AppServiceProvider::register()`. Validates org persistence, non-soft-deleted, `Active` status (or matching active `SupportAccessSession` for non-deleted inspection), and restores prior context in `try/finally` via `runAs()`. No generic public bypass helper.
+        - `app/Enums/OrganizationMembershipStatus.php` (`active | invited | suspended`); cast on `OrganizationMembership::$status` while keeping legacy `STATUS_*` constants for backward compatibility.
+        - `app/Models/Scopes/OrganizationScope.php` & `app/Models/Concerns/BelongsToOrganization.php` strictly for Category 3 tenant-owned models (throws `\LogicException` on unset context, mismatched `organization_id` on create/update, and cross-tenant reassignment).
+        - `app/Contracts/TenantAwareJob.php` & `app/Jobs/Concerns/RunsInTenantContext.php` serialize scalar IDs, reload/validate active org and continued membership (or explicit system actor), and execute inside `TenantContext::runAs()`.
+        - `User::activeOrganizations()` added using a subquery on `roles.scope = 'organization'` + `distinct()` (zero duplicate rows on multi-role memberships; zero direct `User::organizations()` consumers found).
+        - `bootstrap/app.php` priority list explicitly orders `EnsureUserIsActive` → `EnsureEmailIsVerified` → `EnsureTwoFactorEnforced` → `EnsureOrganizationAccess` → `SubstituteBindings`. `EnsureOrganizationAccess` resolves slug strings before `SubstituteBindings` and wraps `$next($request)` in `TenantContext::runAs()`. `routes/web.php` adds `->scopeBindings()` on `/organizations/{organization}`.
+        - **Support-access Option A hardening:** Additive migration `2026_12_30_000001_add_verification_evidence_to_support_access_sessions.php` adds non-fillable `two_factor_verified_at` and `verification_method` with PostgreSQL `CHECK` constraints. `SupportAccessIssuer::issueWithTotp()` requires an active `Platform Super Admin`, rate-limited fresh Fortify TOTP verification (`verifyKeyNewer` anti-replay; never logged/persisted), and atomically writes `support_access_sessions` + matching immutable `support_access.initiated` audit evidence. `TenantContext::resolveVerifiedSupportAccessSession()` and `User::activeSupportAccessFor()` require persisted verification evidence, freshness window (`verification_max_age_seconds`), active `super_admin` actor, confirmed 2FA enrollment, and matching `audit_logs` metadata.
+        - `phpstan.neon` retains a single narrowly scoped `trait.unused` ignore for `BelongsToOrganization.php` (`RunsInTenantContext.php` ignore removed now that `TenantJob` and `SystemTenantJob` consume it).
+        - Verified via `TenantContextIsolationTest.php` and `SupportAccessVerificationTest.php` against PostgreSQL 18.
 
 2. **M2.2 — Permission Catalog, Role-Scope Triggers & Runtime Grants**
     - Additive migrations for `permissions`, `role_permissions`, PostgreSQL role-scope trigger on `organization_memberships`, minimal `hyrly_app` grants/revokes, `PermissionSeeder`, and extended `hyrly:verify-db-security` probes.

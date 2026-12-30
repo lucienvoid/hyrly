@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\SupportAccessSession;
+use App\Services\Security\SupportAccessIssuer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +16,13 @@ use Inertia\Inertia;
 
 class SupportAccessController extends Controller
 {
+    public function __construct(
+        private readonly SupportAccessIssuer $supportAccessIssuer,
+    ) {}
+
     /**
-     * Explicitly initiate a time-limited, audited support access session.
+     * Explicitly initiate a time-limited, audited support access session
+     * requiring fresh operation-specific TOTP verification.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -37,6 +43,7 @@ class SupportAccessController extends Controller
                 SupportAccessSession::MODE_READ_ONLY,
                 SupportAccessSession::MODE_READ_WRITE,
             ])],
+            'totp_code' => ['required', 'string', 'regex:/^\d{6}$/'],
         ]);
 
         $actor = $request->user();
@@ -44,38 +51,15 @@ class SupportAccessController extends Controller
         $organization = Organization::query()->findOrFail($validated['organization_id']);
         $mode = (string) ($validated['mode'] ?? SupportAccessSession::MODE_READ_ONLY);
 
-        $session = DB::transaction(function () use ($actor, $organization, $validated, $mode, $request): SupportAccessSession {
-            $startedAt = now();
-            $expiresAt = $startedAt->copy()->addMinutes((int) $validated['duration_minutes']);
-
-            $session = SupportAccessSession::query()->create([
-                'actor_user_id' => $actor->id,
-                'organization_id' => $organization->id,
-                'reason' => trim((string) $validated['reason']),
-                'mode' => $mode,
-                'started_at' => $startedAt,
-                'expires_at' => $expiresAt,
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]);
-
-            AuditLog::record(
-                action: 'support_access.initiated',
-                actor: $actor,
-                organization: $organization,
-                supportAccessSession: $session,
-                subject: $organization,
-                metadata: [
-                    'reason' => $session->reason,
-                    'mode' => $mode,
-                    'duration_minutes' => (int) $validated['duration_minutes'],
-                    'expires_at' => $expiresAt->toIso8601String(),
-                ],
-                request: $request,
-            );
-
-            return $session;
-        });
+        $this->supportAccessIssuer->issueWithTotp(
+            actor: $actor,
+            organization: $organization,
+            reason: (string) $validated['reason'],
+            durationMinutes: (int) $validated['duration_minutes'],
+            mode: $mode,
+            totpCode: (string) $validated['totp_code'],
+            request: $request,
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',
